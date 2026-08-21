@@ -20,6 +20,6 @@ csharp:
 	dotnet run
 
 clean:
-	rm -rf main target bin obj
+	cargo clean && dotnet clean && rm -f main
 
-.PHONY: java cpp python nodejs go rust csharp
+.PHONY: java cpp python nodejs go rust csharp clean
