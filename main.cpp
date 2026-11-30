@@ -41,9 +41,12 @@ int learn_and_sing() {
 int async_main() {
     // Can't have vector of different data types using STL before C++17
     // otherwise: vector<int> results = {async(launch::async, learn_and_sing).get(), async(launch::async, dance).get()};
-    async(launch::async, dance).get();
-    int result = async(launch::async, learn_and_sing).get();
-    return result;
+    // Like asyncio.gather: start both tasks first, then wait for both.
+    // Calling .get() right after each async() would run them one at a time.
+    future<int> song_future = async(launch::async, learn_and_sing);
+    future<void> dance_future = async(launch::async, dance);
+    dance_future.get();
+    return song_future.get();
 }
 
 bool check_name(string name) {

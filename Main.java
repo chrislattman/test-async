@@ -2,9 +2,17 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.stream.Collectors;
 
 public class Main {
+    // Without an executor, supplyAsync/runAsync use the common pool, which has
+    // (cores - 1) threads: on a 4-core machine the 6 blocking checkName calls
+    // would run 3 at a time (4 s instead of 2). Virtual threads give every
+    // task its own thread.
+    private static final ExecutorService EXECUTOR = Executors.newVirtualThreadPerTaskExecutor();
+
     public static class Song {
         int index;
 
@@ -34,14 +42,14 @@ public class Main {
     }
 
     private static int learnAndSing() {
-        Song song = CompletableFuture.supplyAsync(Main::learnSong).join();
-        CompletableFuture.runAsync(() -> { singSong(song); }).join();
+        Song song = CompletableFuture.supplyAsync(Main::learnSong, EXECUTOR).join();
+        CompletableFuture.runAsync(() -> { singSong(song); }, EXECUTOR).join();
         return song.index;
     }
 
     private static Object asyncMain() {
-        CompletableFuture<Integer> future1 = CompletableFuture.supplyAsync(Main::learnAndSing);
-        CompletableFuture<Void> future2 = CompletableFuture.runAsync(Main::dance);
+        CompletableFuture<Integer> future1 = CompletableFuture.supplyAsync(Main::learnAndSing, EXECUTOR);
+        CompletableFuture<Void> future2 = CompletableFuture.runAsync(Main::dance, EXECUTOR);
         var results = CompletableFuture.allOf(future1, future2)
             .thenApply(unused -> {
                 ArrayList<Object> list = new ArrayList<>();
@@ -69,7 +77,7 @@ public class Main {
         System.out.println("Checking in guests...");
         long startTime = System.currentTimeMillis();
         var futures = Arrays.asList(names).stream()
-            .map(name -> CompletableFuture.supplyAsync(() -> { return checkName(name); }))
+            .map(name -> CompletableFuture.supplyAsync(() -> { return checkName(name); }, EXECUTOR))
             .collect(Collectors.toList());
         List<Boolean> results = futures.stream().map(CompletableFuture::join).collect(Collectors.toList());
         // The line of code above is the same as running:
